@@ -1,0 +1,99 @@
+/* Laptop- / Touchscreen-Testmodus + etwas kompaktere Oberfläche */
+
+:root {
+  --font-size: 18px;
+  --gap-body-top: 48px;
+  --gap-body-right: 48px;
+  --gap-body-bottom: 48px;
+  --gap-body-left: 48px;
+  --gap-modules: 22px;
+}
+
+html {
+  cursor: auto;
+  touch-action: manipulation;
+}
+
+body {
+  touch-action: manipulation;
+}
+
+.module {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.module.clock .time {
+  font-size: 3rem;
+}
+
+/* Spotify-Steuerziele für Fingereingabe */
+#SPOTIFY,
+#SPOTIFY_FOREGROUND,
+#SPOTIFY_MISC,
+#SPOTIFY_CONTROL {
+  pointer-events: auto !important;
+  touch-action: manipulation;
+}
+
+#SPOTIFY {
+  --sp-width: 340px;
+  width: 340px !important;
+  max-width: calc(100vw - 96px) !important;
+  margin-right: 12px;
+  box-sizing: border-box;
+  overflow: visible !important;
+}
+
+.region.bottom.right .module.MMM-Spotify {
+  margin-right: 8px;
+}
+
+#SPOTIFY_COVER {
+  width: 100px !important;
+  height: 100px !important;
+  max-width: 100px !important;
+  max-height: 100px !important;
+}
+
+#SPOTIFY_CONTROL {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  order: -1;
+  font-size: 24px !important;
+  gap: 4px !important;
+  margin-top: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  box-sizing: border-box;
+  padding-right: 4px;
+}
+
+#SPOTIFY_CONTROL > * {
+  display: flex !important;
+  visibility: visible !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  max-width: 44px !important;
+  font-size: 22px !important;
+  box-sizing: border-box;
+}
+
+#SPOTIFY_CONTROL_BACKWARD,
+#SPOTIFY_CONTROL_PLAY,
+#SPOTIFY_CONTROL_FORWARD,
+#SPOTIFY_CONTROL_PLAYLISTS {
+  display: flex !important;
+}
+
+#SPOTIFY_PLAYLIST_LIST {
+  display: block;
+}
+
+#SPOTIFY_PLAYLIST_LIST.hidden {
+  display: none !important;
+}

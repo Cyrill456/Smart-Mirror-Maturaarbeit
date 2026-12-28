@@ -1,0 +1,190 @@
+const fs = require("node:fs");
+const http = require("node:http");
+const https = require("node:https");
+const path = require("node:path");
+const express = require("express");
+const helmet = require("helmet");
+const socketio = require("socket.io");
+const Log = require("logger");
+
+const { ipAccessControl, socketIpAccessControl } = require("./ip_access_control");
+
+const vendor = require("./vendor");
+
+const { getHtml, getVersion, getEnvVars, getServerPort, cors } = require("#server_functions");
+
+/**
+ * Server
+ */
+class Server {
+	#configObj;
+
+	#config;
+
+	#app;
+
+	#port;
+
+	#serverSockets = new Set();
+
+	#server = null;
+
+	/**
+	 * @param {object} configObj Die MM-Konfiguration vollständig und geschwärzt
+	 */
+	constructor (configObj) {
+		this.#configObj = configObj;
+		this.#config = configObj.fullConf;
+		this.#app = express();
+		this.#port = getServerPort(this.#config);
+	}
+
+	/**
+	 * Öffnet den Server für eingehende Verbindungen
+	 * @returns {Promise} Ein Promise, das aufgelöst wird, wenn der Server auf Verbindungen lauscht
+	 */
+	open () {
+		const config = this.#config;
+		const app = this.#app;
+		const port = this.#port;
+		const configObj = this.#configObj;
+		const serverSockets = this.#serverSockets;
+
+		return new Promise((resolve) => {
+			if (config.useHttps) {
+				const options = {
+					key: fs.readFileSync(config.httpsPrivateKey),
+					cert: fs.readFileSync(config.httpsCertificate)
+				};
+				this.#server = https.Server(options, app);
+			} else {
+				this.#server = http.Server(app);
+			}
+			const io = socketio(this.#server, {
+				allowRequest: socketIpAccessControl(config.ipWhitelist, config.trustedProxies),
+				allowEIO3: true,
+				pingInterval: 120000, // Server → Client-Ping alle 2 Minuten
+				pingTimeout: 120000 // bis zu 2 Minuten auf Client-Pong warten
+			});
+
+			this.#server.on("connection", (socket) => {
+				serverSockets.add(socket);
+				socket.on("close", () => {
+					serverSockets.delete(socket);
+				});
+			});
+
+			Log.log(`Starting server on port ${port} ... `);
+
+			// Explizite Fehlerbehandlung VOR dem Aufruf von listen hinzufügen, damit benutzerfreundliches Feedback möglich ist
+			this.#server.once("error", (err) => {
+				if (err && err.code === "EADDRINUSE") {
+					const bindAddr = config.address || "localhost";
+					const portInUseMessage = [
+						"",
+						"────────────────────────────────────────────────────────────────",
+						` PORT IN USE: ${bindAddr}:${port}`,
+						"",
+						" Another process (most likely another MagicMirror instance)",
+						" is already using this port.",
+						"",
+						" Stop the other process (free the port) or use a different port.",
+						"────────────────────────────────────────────────────────────────"
+					].join("\n");
+					Log.error(portInUseMessage);
+					return;
+				}
+
+				Log.error("Failed to start server:", err);
+			});
+
+			this.#server.listen(port, config.address || "localhost");
+
+			if (config.ipWhitelist instanceof Array && config.ipWhitelist.length === 0) {
+				Log.warn("You're using a full whitelist configuration to allow for all IPs");
+			}
+
+			app.use(ipAccessControl(config.ipWhitelist, config.trustedProxies));
+			app.use(helmet(config.httpHeaders));
+			app.use("/js", express.static(__dirname));
+
+			const getConfigFileError = (filename) => (req, res) => {
+				const errorText = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /config/${filename}</pre>\n</body>\n</html>`;
+				res.status(404).send(errorText);
+			};
+			app.get("/config/config.env", getConfigFileError("config.env"));
+			app.get("/config/config.js", getConfigFileError("config.js"));
+
+			const directories = ["/config", "/css", "/favicon.svg", "/defaultmodules", "/modules", "/node_modules/animate.css", "/node_modules/@fontsource", "/node_modules/@fortawesome", "/node_modules/suncalc", "/translations", "/tests/configs", "/tests/mocks"];
+			for (const value of Object.values(vendor)) {
+				const dirArr = value.split("/");
+				if (dirArr[0] === "node_modules") directories.push(`/${dirArr[0]}/${dirArr[1]}`);
+			}
+			const uniqDirs = [...new Set(directories)];
+
+			for (const directory of uniqDirs) {
+				app.use(directory, express.static(path.resolve(global.root_path + directory)));
+			}
+
+			const startUp = new Date();
+			const getStartup = (req, res) => res.send(startUp);
+
+			const getConfig = (req, res) => {
+				const obj = configObj.redactedConf;
+				// Funktionen überstehen JSON.stringify nicht, daher werden sie in ein
+				// gekennzeichnetes Objekt { __mmFunction: "<source>" } verpackt. Der clientseitige
+				// JSON-Reviver in main.js erkennt diese Kennzeichnung und stellt
+				// die lebende Funktion aus der Quellzeichenkette wieder her.
+				const jsonString = JSON.stringify(obj, (key, value) => {
+					if (typeof value === "function") {
+						return { __mmFunction: value.toString() };
+					}
+					return value;
+				});
+				res.set("Content-Type", "application/json");
+				res.send(jsonString);
+			};
+
+			app.get("/config", (req, res) => getConfig(req, res));
+
+			app.get("/cors", async (req, res) => await cors(req, res));
+
+			app.get("/version", (req, res) => getVersion(req, res));
+
+			app.get("/startup", (req, res) => getStartup(req, res));
+
+			app.get("/env", (req, res) => getEnvVars(req, res));
+
+			app.get("/", (req, res) => getHtml(req, res));
+
+			// Reload-Endpunkt für den Watch-Modus - löst ein Neuladen des Browsers aus
+			app.get("/reload", (req, res) => {
+				Log.info("Reload request received, notifying all clients");
+				io.emit("RELOAD");
+				res.status(200).send("OK");
+			});
+
+			this.#server.on("listening", () => {
+				resolve({
+					app,
+					io
+				});
+			});
+		});
+	}
+
+	/**
+	 * Schliesst den Server und zerstört alle verbleibenden Verbindungen.
+	 * @returns {Promise} Ein Promise, das aufgelöst wird, wenn der Server erfolgreich heruntergefahren wurde
+	 */
+	close () {
+		return new Promise((resolve) => {
+			for (const socket of this.#serverSockets.values()) {
+				socket.destroy();
+			}
+			this.#server.close(resolve);
+		});
+	}
+}
+
+module.exports = Server;

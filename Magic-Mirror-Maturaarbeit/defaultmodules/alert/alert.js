@@ -1,0 +1,126 @@
+/* global NotificationFx */
+
+Module.register("alert", {
+	alerts: {},
+
+	defaults: {
+		effect: "slide", // scale|slide|genie|jelly|flip|bouncyflip|exploader
+		alert_effect: "jelly", // scale|slide|genie|jelly|flip|bouncyflip|exploader
+		display_time: 3500, // Anzeigedauer einer Benachrichtigung in Sekunden
+		position: "center",
+		welcome_message: false // beim Start angezeigt
+	},
+
+	getScripts () {
+		return ["notificationFx.mjs"];
+	},
+
+	getStyles () {
+		return ["font-awesome.css", this.file("./styles/notificationFx.css"), this.file(`./styles/${this.config.position}.css`)];
+	},
+
+	getTemplate (type) {
+		return `templates/${type}.njk`;
+	},
+
+	async start () {
+		Log.info(`Starting module: ${this.name}`);
+
+		if (this.config.effect === "slide") {
+			this.config.effect = `${this.config.effect}-${this.config.position}`;
+		}
+
+		if (this.config.welcome_message) {
+			const message = this.config.welcome_message === true ? this.translate("ALERT_WELCOME") : this.config.welcome_message;
+			await this.showNotification({ title: this.translate("ALERT_TITLE"), message });
+		}
+	},
+
+	notificationReceived (notification, payload, sender) {
+		if (notification === "SHOW_ALERT") {
+			if (payload.type === "notification") {
+				this.showNotification(payload);
+			} else {
+				this.showAlert(payload, sender);
+			}
+		} else if (notification === "HIDE_ALERT") {
+			this.hideAlert(sender);
+		}
+	},
+
+	async showNotification (notification) {
+		const message = await this.renderMessage(notification.templateName || "notification", notification);
+
+		new NotificationFx({
+			message,
+			layout: "growl",
+			effect: this.config.effect,
+			ttl: notification.timer || this.config.display_time
+		}).show();
+	},
+
+	async showAlert (alert, sender) {
+		// Wenn das Modul bereits eine offene Warnung hat, diese schliessen
+		if (this.alerts[sender.name]) {
+			this.hideAlert(sender, false);
+		}
+
+		// Overlay hinzufügen
+		if (!Object.keys(this.alerts).length) {
+			this.toggleBlur(true);
+		}
+
+		const message = await this.renderMessage(alert.templateName || "alert", alert);
+
+		// Warnung in this.alerts speichern
+		this.alerts[sender.name] = new NotificationFx({
+			message,
+			effect: this.config.alert_effect,
+			ttl: alert.timer,
+			onClose: () => this.hideAlert(sender),
+			boxClassName: "ns-alert"
+		});
+
+		// Warnung anzeigen
+		this.alerts[sender.name].show();
+
+		// Timer zum Schliessen von Warnung und Overlay hinzufügen
+		if (alert.timer) {
+			setTimeout(() => {
+				this.hideAlert(sender);
+			}, alert.timer);
+		}
+	},
+
+	hideAlert (sender, close = true) {
+		// Warnung schliessen und aus this.alerts entfernen
+		if (this.alerts[sender.name]) {
+			this.alerts[sender.name].dismiss(close);
+			delete this.alerts[sender.name];
+			// Overlay entfernen
+			if (!Object.keys(this.alerts).length) {
+				this.toggleBlur(false);
+			}
+		}
+	},
+
+	renderMessage (type, data) {
+		return new Promise((resolve) => {
+			this.nunjucksEnvironment().render(this.getTemplate(type), data, (err, res) => {
+				if (err) {
+					Log.error("[alert] Failed to render alert", err);
+				}
+
+				resolve(res);
+			});
+		});
+	},
+
+	toggleBlur (add = false) {
+		const method = add ? "add" : "remove";
+		const modules = document.querySelectorAll(".module");
+		for (const module of modules) {
+			module.classList[method]("alert-blur");
+		}
+	}
+});

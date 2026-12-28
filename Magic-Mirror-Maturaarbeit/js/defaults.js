@@ -1,0 +1,86 @@
+const defaults = {
+	address: "localhost",
+	port: 8080,
+	basePath: "/",
+	useHttps: false, // HTTPS unterstützen oder nicht; Standard "false" verwendet HTTP
+	httpsPrivateKey: "", // Pfad zum HTTPS-Privatschlüssel, nur nötig wenn useHttps true ist
+	httpsCertificate: "", // Pfad zum HTTPS-Zertifikat, nur nötig wenn useHttps true ist
+	tls: null, // Veraltete Kompatibilitätsoption für die Electron-URL-Auswahl (useHttps bevorzugen)
+	electronOptions: {},
+	electronSwitches: [],
+	ignoreXOriginHeader: false, // Antwort-Header X-Frame-Options in Electron entfernen
+	ignoreContentSecurityPolicy: false, // Antwort-Header Content-Security-Policy in Electron entfernen
+	ipWhitelist: ["127.0.0.1", "::ffff:127.0.0.1", "::1"],
+	trustedProxies: [],	// Nur hinter einem Reverse-Proxy nötig.
+	cors: "disabled", // oder "allowAll" oder "allowWhitelist"
+	corsDomainWhitelist: [], // Beispiel: ["api.mapbox.com"]
+	watchTargets: [],
+
+	language: "en",
+	logLevel: ["INFO", "LOG", "WARN", "ERROR"],
+	timeFormat: 24,
+	units: "metric",
+	zoom: 1,
+	customCss: "config/custom.css",
+	foreignModulesDir: "modules",
+	defaultModulesDir: "defaultmodules",
+	// httpHeaders für helmet, siehe https://helmetjs.github.io/. Weitere Objektwerte können durch Überschreiben in config.js ergänzt werden,
+	// z. B. muss `frameguard: false` ergänzt werden, um MagicMirror in eine andere Website einzubetten, siehe https://github.com/MagicMirrorOrg/MagicMirror/issues/2847
+	httpHeaders: { contentSecurityPolicy: false, crossOriginOpenerPolicy: false, crossOriginEmbedderPolicy: false, crossOriginResourcePolicy: false, originAgentCluster: false },
+
+	// Eigenschaften zur Prüfung, ob der Server läuft und denselben Startzeitstempel hat; die Prüfung ist standardmässig aktiv
+	// (Intervall 30 Sekunden). Wenn sich der Startzeitstempel geändert hat, lädt der Client die MagicMirror-Seite neu.
+	checkServerInterval: 30 * 1000,
+	reloadAfterServerRestart: false,
+
+	modules: [
+		{
+			module: "updatenotification",
+			position: "top_center"
+		},
+		{
+			module: "helloworld",
+			position: "upper_third",
+			classes: "large thin",
+			config: {
+				text: "MagicMirror²"
+			}
+		},
+		{
+			module: "helloworld",
+			position: "middle_center",
+			config: {
+				text: "Please create a config file or check the existing one for errors."
+			}
+		},
+		{
+			module: "helloworld",
+			position: "middle_center",
+			classes: "small dimmed",
+			config: {
+				text: "See README for more information."
+			}
+		},
+		{
+			module: "helloworld",
+			position: "middle_center",
+			classes: "xsmall",
+			config: {
+				text: "If you get this message while your config file is already created,<br>" + "it probably contains an error. To validate your config file run in your MagicMirror² directory<br>" + "<pre>node --run config:check</pre>"
+			}
+		},
+		{
+			module: "helloworld",
+			position: "bottom_bar",
+			classes: "xsmall dimmed",
+			config: {
+				text: "https://magicmirror.builders/"
+			}
+		}
+	]
+};
+
+/*************** DIE ZEILE DARUNTER NICHT BEARBEITEN ***************/
+if (typeof module !== "undefined") {
+	module.exports = defaults;
+}

@@ -1,0 +1,15 @@
+Diese Kopie ist zum Veroeffentlichen gedacht.
+Der laufende Spiegel auf dem USB-Stick wurde nicht veraendert.
+
+Nicht enthalten, weil darin persoenliche Daten oder Zugangsdaten stehen:
+- modules/MMM-Spotify/spotify.config.json
+- modules/MMM-Spotify/mein_spotify_token.json
+- modules/MMM-Spotify/mein_spotify_token.json.bak
+- modules/MMM-Spotify/last_playback.json
+- die persoenlichen Termine aus notes.json
+- die persoenlichen Wecker aus alarms.json
+
+In dieser Kopie sind notes.json und alarms.json leer.
+node_modules und die Git-Ordner sind ebenfalls nicht enthalten.
+
+In config/config.js steht noch der Ort Olten fuer das Wetter.
