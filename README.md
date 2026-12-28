@@ -5,6 +5,6 @@ Das Projekt basiert auf einem Raspberry Pi 4 Model B und der Open-Source-Softwar
 
 Aus Sicherheits- und Datenschutzgründen wurden persönliche Zugangsdaten und API-Schlüssel aus den veröffentlichten Dateien entfernt.
 
-Autor: Cyrill Heiniger
-Schule: Kantonsschule Olten
-Jahr: 2027
+**Autor:** Cyrill Heiniger  
+**Schule:** Kantonsschule Olten  
+**Jahr:** 2027
